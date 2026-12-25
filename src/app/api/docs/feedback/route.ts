@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { db } from "@/db";
+import { withDb } from "@/db";
 import { docFeedback } from "@/db/schema";
 
 const feedbackSchema = z.object({
@@ -20,14 +20,14 @@ export async function POST(request: Request) {
       );
     }
 
-    const [saved] = await db
+    const [saved] = await withDb((db) => db
       .insert(docFeedback)
       .values({
         slug: parsed.data.slug,
         helpful: parsed.data.helpful,
         comment: parsed.data.comment || null,
       })
-      .returning({ id: docFeedback.id });
+      .returning({ id: docFeedback.id }));
 
     return NextResponse.json({ success: true, id: saved.id }, { status: 201 });
   } catch (error) {

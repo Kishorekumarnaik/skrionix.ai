@@ -12,21 +12,32 @@ Next.js app for the Skrionix AI marketing site, product pages, blog, and documen
 
 ## Deploy from GitHub
 
-Push the project root to a GitHub repository, then import that repository in Vercel. Vercel detects Next.js and deploys each push. Add `DATABASE_URL` in the Vercel project's environment variable settings, then run `npm run db:push` once with that database URL to create the newsletter and documentation feedback tables.
+The project includes an OpenNext adapter configuration for Cloudflare Workers. Use Workers Builds to deploy from GitHub. This also avoids the limitations of building OpenNext directly on Windows.
 
-This project uses Next.js API routes backed by PostgreSQL. GitHub Pages only serves static files, so it cannot run the newsletter, docs feedback, or health API routes. Use a server host such as Vercel for this app as it is currently written.
+1. Run `npm install` in the project folder. Create a Neon PostgreSQL project, copy its connection string into a local `.env` as `DATABASE_URL`, then run `npm run db:push` once to create the tables.
+2. In Cloudflare, open Hyperdrive and create a configuration using your Neon connection string. Choose the direct connection in Neon by turning off connection pooling. Copy the Hyperdrive configuration ID.
+3. Replace `REPLACE_WITH_HYPERDRIVE_ID` in `wrangler.jsonc` with that ID. Keep the database password out of the file.
+4. Push the source and configuration, including `package-lock.json`, to GitHub. In Cloudflare Workers & Pages, connect the repository. Name the Worker `skrionix-marketing-site` to match `wrangler.jsonc`.
+5. Set the build command to `npm run cf:build` and the deploy command to `npx opennextjs-cloudflare deploy`. Deploy and open the provided `workers.dev` URL. Check `/api/health` for `{"ok":true}`.
+6. Add `skrionix.in` as a Cloudflare domain on the Free plan. Review imported DNS records, especially email records, before changing nameservers at your registrar. Once the domain is active, open the Worker under Settings, Domains & Routes, and add `skrionix.in` as a Custom Domain.
+
+Workers Free has request and CPU limits. The adapter and database integration have not been verified in a deployed Worker. The original image and icon files listed below are still needed for the complete design.
+
+For a local deployment from Linux or WSL, you can also run `npx wrangler login` and `npm run cf:deploy`.
+
+The newsletter, docs feedback, and health API routes use PostgreSQL through the `HYPERDRIVE` binding on Cloudflare. GitHub Pages cannot run these server routes.
 
 ## Required environment variable
 
 | Name | Purpose |
 | --- | --- |
-| `DATABASE_URL` | PostgreSQL connection string for `/api/newsletter`, `/api/docs/feedback`, and `/api/health`. |
+| `DATABASE_URL` | Local PostgreSQL connection string for database setup and local development. Cloudflare uses the `HYPERDRIVE` binding. |
 
-Keep `.env` and production credentials out of GitHub. Set production values in the hosting provider's environment settings.
+Keep `.env` and database credentials out of GitHub. Enter the connection string in the Cloudflare Hyperdrive dashboard.
 
 ## Files needed in GitHub
 
-Commit the project root: `src/`, `package.json`, `package-lock.json` (create it with `npm install` if it is not present), `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `postcss.config.mjs`, `drizzle.config.ts`, `.env.example`, `.gitignore`, and this README. Add the `public/` directory with the site's real images and icons before deploying.
+Commit the project root: `src/`, `package.json`, `package-lock.json`, `next.config.ts`, `open-next.config.ts`, `wrangler.jsonc`, `tsconfig.json`, `eslint.config.mjs`, `postcss.config.mjs`, `drizzle.config.ts`, `.env.example`, `.gitignore`, and this README. Add the `public/` directory with the site's real images and icons before deploying.
 
 The source currently references these public assets, but this workspace does not contain them:
 
@@ -39,7 +50,7 @@ The source currently references these public assets, but this workspace does not
 
 Without those files, the app can deploy but those images and site icons will return 404. Add the original assets in those paths before publishing.
 
-Do not commit `.env`, `node_modules/`, `.next/`, or generated build output. The nested `complete-skrionix-website-redesign-3/` folder contains stale generated export files and duplicate configs, so it is excluded by `.gitignore`.
+Do not commit `.env`, `node_modules/`, `.next/`, or generated build output.
 
 ## Useful commands
 

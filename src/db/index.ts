@@ -1,25 +1,28 @@
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { Client } from "pg";
 import * as schema from "./schema";
 
-const databaseUrl = process.env.DATABASE_URL;
+type HyperdriveEnv = { HYPERDRIVE?: { connectionString: string } };
 
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL is required");
+export async function withDb<T>(
+  operation: (db: NodePgDatabase<typeof schema>) => PromiseLike<T>
+): Promise<T> {
+  let connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    const { env } = getCloudflareContext();
+    connectionString = (env as unknown as HyperdriveEnv).HYPERDRIVE?.connectionString;
+  }
+  if (!connectionString) {
+    throw new Error("Set DATABASE_URL or configure the HYPERDRIVE binding");
+  }
+
+  // Workers need a fresh client for each request. Hyperdrive pools origin connections.
+  const client = new Client({ connectionString });
+  await client.connect();
+  try {
+    return await operation(drizzle(client, { schema }));
+  } finally {
+    await client.end();
+  }
 }
-
-const globalForDb = globalThis as typeof globalThis & {
-  __arenaNextJsPostgresqlPool?: Pool;
-};
-
-export const pool =
-  globalForDb.__arenaNextJsPostgresqlPool ??
-  new Pool({
-    connectionString: databaseUrl,
-  });
-
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.__arenaNextJsPostgresqlPool = pool;
-}
-
-export const db = drizzle(pool, { schema });

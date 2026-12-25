@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { db } from "@/db";
+import { withDb } from "@/db";
 import { newsletterSubscribers } from "@/db/schema";
 
 const newsletterSchema = z.object({
@@ -19,13 +19,13 @@ export async function POST(request: Request) {
       );
     }
 
-    await db
+    await withDb((db) => db
       .insert(newsletterSubscribers)
       .values({
         email: parsed.data.email.toLowerCase(),
         source: parsed.data.source,
       })
-      .onConflictDoNothing({ target: newsletterSubscribers.email });
+      .onConflictDoNothing({ target: newsletterSubscribers.email }));
 
     return NextResponse.json(
       { success: true, message: "Subscribed to Skrionix product updates." },
